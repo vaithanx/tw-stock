@@ -1,0 +1,557 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0b1017" />
+  <link rel="manifest" href="/manifest.json" />
+  <title>台股決策 Mobile</title>
+  <style>
+    :root {
+      --bg: #0b1017; --panel: #131b26; --panel-2: #192332;
+      --text: #e8eff8; --muted: #93a3b8; --up: #ef4444; --down: #22c55e;
+      --accent: #38bdf8; --line: #283648;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0; padding: 10px 10px 74px 10px;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      background: var(--bg); color: var(--text); font-size: 13px;
+    }
+    .up { color: var(--up); } .down { color: var(--down); }
+    .tag-ok { color: #86efac; } .tag-warn { color: #fcd34d; } .tag-err { color: #fca5a5; }
+
+    .m-head {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px;
+      margin-bottom: 8px;
+    }
+    .m-title { font-size: 16px; font-weight: 800; }
+    .m-sub { font-size: 11px; color: var(--muted); }
+
+    .idx-strip {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+    }
+    .idx-box {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px;
+    }
+    .idx-name { font-size: 11px; color: var(--muted); }
+    .idx-val { font-size: 13px; font-weight: 800; margin-top: 2px; }
+
+    .sym-scroll {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin-bottom: 8px;
+      scrollbar-width: none;
+    }
+    .sym-scroll::-webkit-scrollbar { display: none; }
+    .sym-pill {
+      flex: 0 0 auto; min-width: 108px;
+      background: var(--panel-2); border: 1px solid var(--line); border-radius: 9px;
+      padding: 7px 9px; color: var(--text); text-align: left;
+    }
+    .sym-pill.active {
+      border-color: var(--accent); background: #13283f; box-shadow: 0 0 0 1px rgba(56,189,248,0.45);
+    }
+    .sym-pill-top { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; }
+    .sym-pill-px { font-size: 15px; font-weight: 800; margin-top: 2px; }
+
+    .card {
+      background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+      padding: 10px; margin-bottom: 8px;
+    }
+    .card-title { font-size: 13.5px; font-weight: 800; margin-bottom: 6px; display: flex; justify-content: space-between; align-items: center; }
+    canvas { width: 100%; background: #090e14; border: 1px solid var(--line); border-radius: 8px; display: block; }
+    #mMainCv { height: 220px; }
+    #mKdCv { height: 105px; margin-top: 6px; }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
+    .btn {
+      padding: 5px 8px; border-radius: 7px; border: 1px solid #39506d;
+      background: #203046; color: #e2e8f0; font-size: 11.5px; font-weight: 700;
+    }
+    .btn.active { background: #0284c7; border-color: #7dd3fc; color: #fff; }
+
+    .chk-group { display: flex; flex-wrap: wrap; gap: 5px; }
+    .chk-pill {
+      display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px;
+      border-radius: 6px; background: #1e2d42; border: 1px solid #354c68; font-size: 11px; font-weight: 700;
+    }
+    .chk-pill:has(input:checked) { background: rgba(56,189,248,0.2); border-color: #38bdf8; color: #bae6fd; }
+
+    .badge { display: inline-block; padding: 2px 7px; border-radius: 999px; font-size: 11px; font-weight: 800; }
+    .b-bull { background: rgba(239,68,68,0.25); color: #fecaca; border: 1px solid #ef4444; }
+    .b-bear { background: rgba(34,197,94,0.25); color: #bbf7d0; border: 1px solid #22c55e; }
+    .b-side { background: rgba(250,204,21,0.22); color: #fef08a; border: 1px solid #facc15; }
+    .b-nd { background: rgba(148,163,184,0.2); color: #cbd5e1; border: 1px solid #64748b; }
+
+    .sig-row { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 5px 0; border-bottom: 1px dashed rgba(148,163,184,0.16); }
+    .sig-row:last-child { border-bottom: none; }
+    .f-item { background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; margin-top: 6px; font-size: 11.5px; }
+
+    .form-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+    .param-5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 4px; margin-bottom: 6px; }
+    .param-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 6px; }
+    input[type="number"], select {
+      width: 100%; padding: 5px 6px; border-radius: 6px; border: 1px solid #395273;
+      background: #0f1722; color: #f8fafc; font-size: 12px; font-weight: 700;
+    }
+
+    .tab-page { display: none; }
+    .tab-page.active { display: block; }
+
+    .bottom-nav {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 56px;
+      background: #0f1722; border-top: 1px solid var(--line);
+      display: grid; grid-template-columns: repeat(3, 1fr); z-index: 30;
+    }
+    .nav-btn {
+      background: none; border: none; color: var(--muted); font-size: 12px; font-weight: 800;
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+    }
+    .nav-btn.active { color: var(--accent); background: rgba(56,189,248,0.08); }
+  </style>
+</head>
+<body>
+  <div class="m-head">
+    <div>
+      <div class="m-title">台股決策 Mobile</div>
+      <div class="m-sub" id="mClock">載入快取中...</div>
+    </div>
+    <button class="btn" onclick="fetchOnline(true)">立即同步</button>
+  </div>
+
+  <div class="idx-strip" id="idxStrip"></div>
+  <div class="sym-scroll" id="symScroll"></div>
+
+  <div class="tab-page active" id="page-chart">
+    <div class="card">
+      <div class="card-title">
+        <span id="mChartTitle">元大台灣50 / 0050 5分K</span>
+        <span class="m-sub" id="mChartMeta">-</span>
+      </div>
+      <div class="btn-row">
+        <button class="btn active" id="mm-live" onclick="pickMode('live')">動態5分K</button>
+        <button class="btn" id="mm-today" onclick="pickMode('today')">當天5分K</button>
+        <button class="btn" id="mm-hist" onclick="pickMode('hist')">近5日5分K</button>
+      </div>
+      <div class="chk-group" style="margin-bottom:6px;">
+        <label class="chk-pill"><input type="checkbox" id="mk-k" checked onchange="renderAll()" /> K線</label>
+        <label class="chk-pill"><input type="checkbox" id="mk-m5" checked onchange="renderAll()" /> 5MA</label>
+        <label class="chk-pill"><input type="checkbox" id="mk-m10" checked onchange="renderAll()" /> 10MA</label>
+        <label class="chk-pill"><input type="checkbox" id="mk-vw" checked onchange="renderAll()" /> VWAP</label>
+        <label class="chk-pill"><input type="checkbox" id="mk-vol" checked onchange="renderAll()" /> 量</label>
+      </div>
+      <canvas id="mMainCv" width="520" height="220"></canvas>
+      <div class="m-sub" id="mBarInfo" style="margin-top:5px;">點選或滑動 K 線檢視單根數值</div>
+      <canvas id="mKdCv" width="520" height="105"></canvas>
+      <div class="m-sub" id="mKdInfo" style="margin-top:4px;">KD(9,3,3) -</div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span id="mEvalTitle">訊號與決策評估</span>
+        <span id="mBuyBadge"></span>
+      </div>
+      <div id="mStages"></div>
+      <div class="m-sub" id="mSellLine" style="margin-top:6px;"></div>
+      <div id="mSummary" style="margin-top:7px; padding-top:7px; border-top:1px solid var(--line); line-height:1.5;"></div>
+      <div id="mFactors"></div>
+    </div>
+  </div>
+
+  <div class="tab-page" id="page-strategy">
+    <div class="card">
+      <div class="card-title">操作策略模式</div>
+      <div class="m-sub" id="mStratDesc" style="margin-bottom:6px;"></div>
+      <div class="btn-row" id="mModeBtns">
+        <button class="btn active" data-mode="bottom_rebound" onclick="pickStrategy('bottom_rebound')">跌底反彈</button>
+        <button class="btn" data-mode="top_reversal" onclick="pickStrategy('top_reversal')">高點反轉</button>
+        <button class="btn" data-mode="breakout_chase" onclick="pickStrategy('breakout_chase')">突破追價</button>
+        <button class="btn" data-mode="pullback_support" onclick="pickStrategy('pullback_support')">回測支撐</button>
+        <button class="btn" data-mode="range_osc" onclick="pickStrategy('range_osc')">區間震盪</button>
+        <button class="btn" data-mode="custom" onclick="pickStrategy('custom')">自訂</button>
+      </div>
+      <div id="mCustomBox" style="display:none; margin-top:6px;">
+        <div class="chk-group">
+          <label class="chk-pill"><input type="checkbox" id="mcr-vwap" checked onchange="fetchOnline(true)" /> 站上 VWAP</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-break" onchange="fetchOnline(true)" /> 突破高點/ORB</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-low" checked onchange="fetchOnline(true)" /> 接近低點止跌</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-kd" checked onchange="fetchOnline(true)" /> KD 金叉/偏多</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-evwap" checked onchange="fetchOnline(true)" /> [出場] 跌破 VWAP</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-ekd" checked onchange="fetchOnline(true)" /> [出場] 高檔 KD 死叉</label>
+          <label class="chk-pill"><input type="checkbox" id="mcr-ehigh" checked onchange="fetchOnline(true)" /> [出場] 高檔遇壓轉弱</label>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">
+        <span>權重與必要條件參數</span>
+        <div style="display:flex;gap:4px;">
+          <button class="btn active" onclick="fetchOnline(true)">套用</button>
+          <button class="btn" onclick="resetParams()">還原</button>
+        </div>
+      </div>
+      <div class="param-5">
+        <div><span class="m-sub">趨勢</span><input id="mp-wt" type="number" value="25" /></div>
+        <div><span class="m-sub">量價</span><input id="mp-wv" type="number" value="25" /></div>
+        <div><span class="m-sub">ORB</span><input id="mp-wo" type="number" value="20" /></div>
+        <div><span class="m-sub">動能</span><input id="mp-wi" type="number" value="10" /></div>
+        <div><span class="m-sub">風報</span><input id="mp-wr" type="number" value="20" /></div>
+      </div>
+      <div class="param-4">
+        <div><span class="m-sub">最少K</span><input id="mp-tb" type="number" value="20" /></div>
+        <div><span class="m-sub">最低RR</span><input id="mp-tr" type="number" step="0.1" value="1.5" /></div>
+        <div><span class="m-sub">理想RR</span><input id="mp-ti" type="number" step="0.1" value="2.0" /></div>
+        <div><span class="m-sub">ORB根</span><input id="mp-to" type="number" value="6" /></div>
+      </div>
+      <div class="m-sub" id="mLogCount">累積評估紀錄：0 筆</div>
+    </div>
+  </div>
+
+  <div class="tab-page" id="page-calc">
+    <div class="card">
+      <div class="card-title">
+        <span>進場成本與出場試算</span>
+        <span class="m-sub" id="mCalcSym">0050</span>
+      </div>
+      <div class="form-2">
+        <div><span class="m-sub">張數</span><input id="mc-lots" type="number" min="1" value="1" oninput="recalc()" /></div>
+        <div><span class="m-sub">進場價（<a href="javascript:void(0)" style="color:#7dd3fc;" onclick="syncPrice(true)">帶入現價</a>）</span><input id="mc-px" type="number" step="0.01" oninput="recalc()" /></div>
+      </div>
+      <div class="form-2">
+        <div><span class="m-sub">手續費折數</span><input id="mc-disc" type="number" step="0.01" value="0.28" oninput="recalc()" /></div>
+        <div>
+          <span class="m-sub">證交稅率</span>
+          <select id="mc-tax" onchange="recalc()">
+            <option value="0.001">ETF (0.1%)</option>
+            <option value="0.0015">現股當沖 (0.15%)</option>
+            <option value="0.003">一般股票 (0.3%)</option>
+          </select>
+        </div>
+      </div>
+      <div id="mc-out" style="background:var(--panel-2);border:1px solid var(--line);border-radius:8px;padding:8px;line-height:1.55;"></div>
+    </div>
+  </div>
+
+  <nav class="bottom-nav">
+    <button class="nav-btn active" id="nav-chart" onclick="switchTab('chart')"><span>走勢與訊號</span></button>
+    <button class="nav-btn" id="nav-strategy" onclick="switchTab('strategy')"><span>策略參數</span></button>
+    <button class="nav-btn" id="nav-calc" onclick="switchTab('calc')"><span>成本試算</span></button>
+  </nav>
+
+  <script>
+    let dataObj = null;
+    let curSym = "0050";
+    let curMode = "live";
+    let curStrategy = "bottom_rebound";
+    let pickIdx = null;
+    let lastAutoSym = null;
+
+    const SYM_LABELS = {
+      "2330": "台積電",
+      "0050": "元大50",
+      "00631L": "正2",
+      "00632R": "反1",
+      "1802": "台玻",
+    };
+    const STRAT_DESC = {
+      bottom_rebound: "跌底反彈：止跌、測底成功、反彈｜出場：反彈遇壓、轉弱",
+      top_reversal: "高點反轉：回落支撐、止跌｜出場：測高失敗、轉弱",
+      breakout_chase: "突破追價：放量突破、站穩｜出場：跌破突破位",
+      pullback_support: "回測支撐：回測成功、轉強｜出場：支撐失守",
+      range_osc: "區間震盪：近低止跌｜出場：近高轉弱",
+      custom: "自訂條件模式",
+    };
+
+    function switchTab(tab) {
+      ["chart", "strategy", "calc"].forEach(t => {
+        document.getElementById(`page-${t}`).classList.toggle("active", t === tab);
+        document.getElementById(`nav-${t}`).classList.toggle("active", t === tab);
+      });
+      if (tab === "chart") renderAll();
+      if (tab === "calc") recalc();
+    }
+
+    function badge(txt = "") {
+      if (!txt || txt.includes("資料不足")) return `<span class="badge b-nd">${txt || "資料不足"}</span>`;
+      if (txt.includes("偏多") || txt.includes("金叉") || txt.includes("高檔鈍化") || txt.includes("符合") || txt.includes("確認"))
+        return `<span class="badge b-bull">${txt}</span>`;
+      if (txt.includes("偏空") || txt.includes("死叉") || txt.includes("低檔鈍化") || txt.includes("不符合") || txt.includes("賣出"))
+        return `<span class="badge b-bear">${txt}</span>`;
+      return `<span class="badge b-side">${txt}</span>`;
+    }
+
+    function pickSym(s) {
+      curSym = s;
+      pickIdx = null;
+      syncPrice(true);
+      renderAll();
+    }
+
+    function pickMode(m) {
+      curMode = m;
+      pickIdx = null;
+      ["live", "today", "hist"].forEach(x => document.getElementById(`mm-${x}`).classList.toggle("active", x === m));
+      renderAll();
+    }
+
+    function pickStrategy(mode) {
+      curStrategy = mode;
+      document.querySelectorAll("#mModeBtns .btn").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+      document.getElementById("mCustomBox").style.display = mode === "custom" ? "block" : "none";
+      document.getElementById("mStratDesc").textContent = STRAT_DESC[mode] || "";
+      fetchOnline(true);
+    }
+
+    function resetParams() {
+      document.getElementById("mp-wt").value = 25;
+      document.getElementById("mp-wv").value = 25;
+      document.getElementById("mp-wo").value = 20;
+      document.getElementById("mp-wi").value = 10;
+      document.getElementById("mp-wr").value = 20;
+      document.getElementById("mp-tb").value = 20;
+      document.getElementById("mp-tr").value = 1.5;
+      document.getElementById("mp-ti").value = 2.0;
+      document.getElementById("mp-to").value = 6;
+      pickStrategy("bottom_rebound");
+    }
+
+    function buildQuery() {
+      return new URLSearchParams({
+        strategy_mode: curStrategy,
+        cr_entry_above_vwap: document.getElementById("mcr-vwap")?.checked ? "1" : "0",
+        cr_entry_break_high: document.getElementById("mcr-break")?.checked ? "1" : "0",
+        cr_entry_near_low: document.getElementById("mcr-low")?.checked ? "1" : "0",
+        cr_entry_kd_golden: document.getElementById("mcr-kd")?.checked ? "1" : "0",
+        cr_exit_below_vwap: document.getElementById("mcr-evwap")?.checked ? "1" : "0",
+        cr_exit_kd_dead: document.getElementById("mcr-ekd")?.checked ? "1" : "0",
+        cr_exit_near_high: document.getElementById("mcr-ehigh")?.checked ? "1" : "0",
+        w_trend: document.getElementById("mp-wt")?.value || 25,
+        w_volume_vwap: document.getElementById("mp-wv")?.value || 25,
+        w_key_orb: document.getElementById("mp-wo")?.value || 20,
+        w_indicator: document.getElementById("mp-wi")?.value || 10,
+        w_risk_rr: document.getElementById("mp-wr")?.value || 20,
+        th_min_bars_eval: document.getElementById("mp-tb")?.value || 20,
+        th_min_rr: document.getElementById("mp-tr")?.value || 1.5,
+        th_ideal_rr: document.getElementById("mp-ti")?.value || 2.0,
+        th_orb_bars: document.getElementById("mp-to")?.value || 6,
+      }).toString();
+    }
+
+    function getSeries() {
+      if (!dataObj) return [];
+      const rows = curMode === "hist"
+        ? (dataObj.history_5d?.[curSym]?.rows || [])
+        : (dataObj.today_charts?.[curSym]?.bars_5m || []);
+      return curMode === "hist" ? rows.slice(-120) : rows;
+    }
+
+    function syncPrice(force = false) {
+      const q = dataObj?.quotes?.[curSym];
+      const el = document.getElementById("mc-px");
+      if (!q || !q.price) return;
+      if (force || !el.value || lastAutoSym !== curSym) {
+        el.value = Number(q.price).toFixed(2);
+        lastAutoSym = curSym;
+      }
+    }
+
+    function recalc() {
+      document.getElementById("mCalcSym").textContent = `${SYM_LABELS[curSym] || curSym} (${curSym})`;
+      syncPrice(false);
+      const d = dataObj?.decisions?.[curSym];
+      const entry = Number(document.getElementById("mc-px").value || 0);
+      const lots = Number(document.getElementById("mc-lots").value || 0);
+      const shares = lots * 1000;
+      const disc = Number(document.getElementById("mc-disc").value || 1);
+      const tax = Number(document.getElementById("mc-tax").value || 0.001);
+      const fee = 0.001425 * disc;
+      if (shares <= 0 || entry <= 0) {
+        document.getElementById("mc-out").innerHTML = "請輸入有效張數與價格";
+        return;
+      }
+      const cost = entry * shares * (1 + fee);
+      const be = (entry * (1 + fee)) / (1 - fee - tax);
+      const stopP = typeof d?.stop === "number" ? d.stop : Number((entry * 0.992).toFixed(2));
+      const tgtP = typeof d?.target === "number" ? d.target : Number((entry * 1.016).toFixed(2));
+      const loss = stopP * shares * (1 - fee - tax) - cost;
+      const win = tgtP * shares * (1 - fee - tax) - cost;
+      document.getElementById("mc-out").innerHTML = `
+        <div><b>買進成本：</b>$${Math.round(cost).toLocaleString()}｜<b>兩平價：</b>$${be.toFixed(2)}</div>
+        <div style="margin-top:4px;">停損 ${stopP.toFixed(2)}：<span class="down"><b>$${Math.round(loss).toLocaleString()}</b></span>｜停利 ${tgtP.toFixed(2)}：<span class="up"><b>+$${Math.round(win).toLocaleString()}</b></span></div>
+      `;
+    }
+
+    function drawMain(bars) {
+      const cv = document.getElementById("mMainCv");
+      const ctx = cv.getContext("2d");
+      const w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+      if (!bars.length) {
+        ctx.fillStyle = "#93a3b8"; ctx.font = "13px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("尚無 5 分 K 資料", w / 2, h / 2); ctx.textAlign = "left";
+        return;
+      }
+      const padL = 8, padR = 64, padT = 10, padB = 18;
+      const showVol = document.getElementById("mk-vol").checked;
+      const volH = showVol ? 32 : 0;
+      const ph = h - padT - padB - volH - (showVol ? 6 : 0);
+      const pw = w - padL - padR;
+      const highs = bars.map(b => b.high), lows = bars.map(b => b.low);
+      const maxP = Math.max(...highs), minP = Math.min(...lows), span = Math.max(maxP - minP, 0.01);
+      const toY = v => padT + ph - ((v - minP) / span) * ph;
+
+      ctx.font = "bold 10px sans-serif";
+      ctx.fillStyle = "#fca5a5"; ctx.fillText(maxP.toFixed(2), padL + pw + 4, padT + 9);
+      ctx.fillStyle = "#86efac"; ctx.fillText(minP.toFixed(2), padL + pw + 4, padT + ph);
+
+      const stepX = pw / bars.length, cw = Math.max(2, Math.min(7, stepX * 0.62));
+      if (document.getElementById("mk-k").checked) {
+        bars.forEach((b, i) => {
+          const cx = padL + i * stepX + stepX / 2;
+          const col = b.close >= b.open ? "#ef4444" : "#22c55e";
+          ctx.strokeStyle = col; ctx.beginPath(); ctx.moveTo(cx, toY(b.high)); ctx.lineTo(cx, toY(b.low)); ctx.stroke();
+          ctx.fillStyle = col;
+          ctx.fillRect(cx - cw / 2, Math.min(toY(b.open), toY(b.close)), cw, Math.max(1.5, Math.abs(toY(b.close) - toY(b.open))));
+        });
+      }
+      const drawLine = (key, col, dash = []) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.setLineDash(dash); ctx.beginPath(); let st = false;
+        bars.forEach((b, i) => {
+          if (b[key] == null) return;
+          const x = padL + i * stepX + stepX / 2, y = toY(b[key]);
+          if (!st) { ctx.moveTo(x, y); st = true; } else ctx.lineTo(x, y);
+        });
+        ctx.stroke(); ctx.setLineDash([]);
+      };
+      if (document.getElementById("mk-m5").checked) drawLine("ma5", "#facc15");
+      if (document.getElementById("mk-m10").checked) drawLine("ma10", "#c084fc");
+      if (document.getElementById("mk-vw").checked) drawLine("vwap", "#fb923c", [3, 2]);
+
+      if (showVol) {
+        const maxV = Math.max(...bars.map(b => b.volume || 0), 1), vTop = padT + ph + 6;
+        bars.forEach((b, i) => {
+          const vh = ((b.volume || 0) / maxV) * volH, cx = padL + i * stepX + stepX / 2;
+          ctx.fillStyle = b.close >= b.open ? "rgba(239,68,68,0.45)" : "rgba(34,197,94,0.45)";
+          ctx.fillRect(cx - cw / 2, vTop + volH - vh, cw, Math.max(1, vh));
+        });
+      }
+
+      const idx = pickIdx !== null && bars[pickIdx] ? pickIdx : bars.length - 1;
+      const b = bars[idx];
+      const cx = padL + idx * stepX + stepX / 2;
+      ctx.strokeStyle = "#facc15"; ctx.setLineDash([3, 3]); ctx.beginPath(); ctx.moveTo(cx, padT); ctx.lineTo(cx, h - padB); ctx.stroke(); ctx.setLineDash([]);
+      document.getElementById("mBarInfo").innerHTML =
+        `<b>${b.time}</b>｜開 ${Number(b.open).toFixed(2)} 高 ${Number(b.high).toFixed(2)} 低 ${Number(b.low).toFixed(2)} <b>收 ${Number(b.close).toFixed(2)}</b>｜5MA ${b.ma5 ?? "-"} / 10MA ${b.ma10 ?? "-"} / VWAP ${b.vwap ?? "-"}`;
+    }
+
+    function drawKd(bars) {
+      const cv = document.getElementById("mKdCv");
+      const ctx = cv.getContext("2d");
+      const w = cv.width, h = cv.height;
+      ctx.clearRect(0, 0, w, h);
+      if (bars.length < 9) {
+        document.getElementById("mKdInfo").textContent = `KD(9,3,3) 資料不足（${bars.length}/9）`;
+        return;
+      }
+      const padL = 8, padR = 64, padT = 8, padB = 14;
+      const ph = h - padT - padB, pw = w - padL - padR;
+      const toY = v => padT + ph - (Math.min(100, Math.max(0, v)) / 100) * ph;
+      const stepX = pw / bars.length;
+
+      const drawK = (key, col) => {
+        ctx.strokeStyle = col; ctx.lineWidth = 1.4; ctx.beginPath();
+        bars.forEach((b, i) => {
+          if (b[key] == null) return;
+          const x = padL + i * stepX + stepX / 2, y = toY(b[key]);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+      };
+      drawK("k", "#38bdf8");
+      drawK("d", "#fb923c");
+
+      const idx = pickIdx !== null && bars[pickIdx] ? pickIdx : bars.length - 1;
+      const b = bars[idx];
+      document.getElementById("mKdInfo").innerHTML =
+        `<b>${b.short_time || b.time}</b>｜<span style="color:#38bdf8;">K ${b.k ?? "-"}</span> / <span style="color:#fb923c;">D ${b.d ?? "-"}</span> ${badge(b.kd_signal)}`;
+    }
+
+    const mMainCv = document.getElementById("mMainCv");
+    mMainCv.addEventListener("click", (e) => {
+      const bars = getSeries();
+      if (!bars.length) return;
+      const rect = mMainCv.getBoundingClientRect();
+      const cx = (e.clientX - rect.left) * (mMainCv.width / rect.width);
+      const pw = mMainCv.width - 72;
+      pickIdx = Math.min(bars.length - 1, Math.max(0, Math.floor(((cx - 8) / pw) * bars.length)));
+      renderAll();
+    });
+
+    function renderAll() {
+      if (!dataObj || !dataObj.ok) return;
+      document.getElementById("mClock").textContent = `同步 ${dataObj.timestamp}｜${dataObj.session_date}`;
+
+      document.getElementById("idxStrip").innerHTML = [["SOX", "費半"], ["t00", "加權"], ["2330", "台積電"]].map(([c, lbl]) => {
+        const q = dataObj.quotes?.[c] || {};
+        const cls = q.pct > 0 ? "up" : (q.pct < 0 ? "down" : "");
+        return `<div class="idx-box"><div class="idx-name">${lbl}</div><div class="idx-val ${cls}">${q.price ? Number(q.price).toFixed(2) : "-"} (${q.pct >= 0 ? "+" : ""}${Number(q.pct || 0).toFixed(2)}%)</div></div>`;
+      }).join("");
+
+      document.getElementById("symScroll").innerHTML = ["2330", "0050", "00631L", "00632R", "1802"].map(s => {
+        const q = dataObj.quotes?.[s] || {};
+        const d = dataObj.decisions?.[s] || {};
+        const cls = q.pct > 0 ? "up" : (q.pct < 0 ? "down" : "");
+        return `<button class="sym-pill ${s === curSym ? "active" : ""}" onclick="pickSym('${s}')">
+          <div class="sym-pill-top"><span>${SYM_LABELS[s] || s}</span><span class="${cls}">${q.pct >= 0 ? "+" : ""}${Number(q.pct || 0).toFixed(2)}%</span></div>
+          <div class="sym-pill-px ${cls}">${q.price ? Number(q.price).toFixed(2) : "-"}</div>
+          <div class="m-sub">${d.score !== null && d.score !== undefined ? d.score + "分" : "資料不足"}</div>
+        </button>`;
+      }).join("");
+
+      const bars = getSeries();
+      const tMeta = dataObj.today_charts?.[curSym] || {};
+      document.getElementById("mChartTitle").textContent = `${SYM_LABELS[curSym] || curSym} (${curSym}) 5分K`;
+      document.getElementById("mChartMeta").textContent = tMeta.fetch_time || "-";
+      drawMain(bars);
+      drawKd(bars);
+
+      const d = dataObj.decisions?.[curSym] || {};
+      document.getElementById("mEvalTitle").textContent = `${SYM_LABELS[curSym] || curSym} [${d.strategy_mode_label || ""}]`;
+      document.getElementById("mBuyBadge").innerHTML = badge(d.buy_signal_status);
+      document.getElementById("mStages").innerHTML = (d.stages || []).map(st =>
+        `<div class="sig-row"><span><b>${st.name}</b> <span class="m-sub">${st.detail}</span></span>${badge(st.status)}</div>`
+      ).join("");
+      document.getElementById("mSellLine").innerHTML = d.sell_signal
+        ? `<span class="tag-err"><b>賣出訊號：</b>${d.sell_signal_status}</span>`
+        : `<b>賣出訊號：</b>${d.sell_signal_status || "無"}`;
+      document.getElementById("mSummary").innerHTML =
+        `<div><b>總分：</b>${d.score !== null && d.score !== undefined ? d.score + "/100" : "資料不足"}｜<b>RR：</b>${d.rr ?? "-"}｜<b>${d.permission || ""}</b></div>`
+        + `<div class="m-sub" style="margin-top:3px;">${d.reason_summary || ""}</div>`;
+      document.getElementById("mFactors").innerHTML = (d.factors || []).map(f =>
+        `<div class="f-item"><b>${f.name} (${f.weight})</b>：${f.status}（${f.score ?? "-"}/${f.max_score}）<div class="m-sub">${f.basis}</div></div>`
+      ).join("");
+
+      document.getElementById("mLogCount").textContent = `累積評估紀錄：${dataObj.eval_logs_count ?? 0} 筆`;
+      recalc();
+    }
+
+    async function fetchOnline(withParams = false) {
+      try {
+        const url = withParams ? `/api/online?${buildQuery()}` : `/api/online`;
+        const res = await fetch(url, { cache: "no-store" });
+        const json = await res.json();
+        if (json && json.ok) {
+          dataObj = json;
+          renderAll();
+        }
+      } catch (e) {
+        document.getElementById("mClock").textContent = `連線中斷：${e.message}`;
+      }
+    }
+
+    document.getElementById("mStratDesc").textContent = STRAT_DESC[curStrategy];
+    fetchOnline(false);
+    setInterval(() => fetchOnline(false), 10000);
+  </script>
+</body>
+</html>
